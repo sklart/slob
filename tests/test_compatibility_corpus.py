@@ -2,10 +2,12 @@
 
 import hashlib
 import json
+import lzma
 from pathlib import Path
 import subprocess
 import sys
 import unittest
+import zlib
 
 import slob
 
@@ -36,25 +38,25 @@ class CompatibilityCorpusTest(unittest.TestCase):
 
     def test_corrupted_fixtures_fail_with_expected_type(self):
         expected = {
-            "corrupted-lzma2.slob": "LZMAError",
-            "corrupted-zlib.slob": "error",
-            "invalid-bin-index.slob": "IndexError",
-            "invalid-content-type.slob": "IndexError",
-            "invalid-item-index.slob": "IndexError",
-            "invalid-magic.slob": "UnknownFileFormat",
-            "truncated-header.slob": "ValueError",
-            "truncated-ref-table.slob": "IncorrectFileSize",
-            "truncated-store.slob": "IncorrectFileSize",
-            "unknown-compression.slob": "UnknownCompression",
+            "corrupted-lzma2.slob": lzma.LZMAError,
+            "corrupted-zlib.slob": zlib.error,
+            "invalid-bin-index.slob": IndexError,
+            "invalid-content-type.slob": IndexError,
+            "invalid-item-index.slob": IndexError,
+            "invalid-magic.slob": slob.UnknownFileFormat,
+            "truncated-header.slob": ValueError,
+            "truncated-ref-table.slob": slob.IncorrectFileSize,
+            "truncated-store.slob": slob.IncorrectFileSize,
+            "unknown-compression.slob": slob.UnknownCompression,
         }
-        for name, error_name in expected.items():
+        for name, error_type in expected.items():
             with self.subTest(fixture=name):
-                with self.assertRaises(slob.FileFormatException) as context:
+                with self.assertRaises(error_type) as context:
                     with slob.open(str(ROOT / "corrupted" / name)) as reader:
                         for blob in reader:
                             _ = blob.content_type
                             _ = blob.content
-                self.assertEqual(error_name, type(context.exception).__name__)
+                self.assertIs(type(context.exception), error_type)
 
     def test_verify_and_info_cli(self):
         script = ROOT.parent / "slob.py"
